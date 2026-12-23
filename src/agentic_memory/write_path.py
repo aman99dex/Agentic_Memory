@@ -9,7 +9,7 @@ from typing import Any, Literal, TypedDict
 
 from langchain.chat_models import init_chat_model
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from agentic_memory.store import Memory, Store, Turn
 from agentic_memory.telemetry import UsageCallback, traced, tracer
@@ -65,6 +65,13 @@ class Fact(BaseModel):
 
 class Facts(BaseModel):
     facts: list[Fact] = Field(description="Durable facts about the user and their project")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _empty_means_none(cls, data: Any) -> Any:
+        # Haiku sometimes answers "nothing to remember" as {} instead of {"facts": []}. The
+        # field stays required in the schema the model sees, so it is still asked for the list.
+        return {"facts": []} if data == {} else data
 
 
 class Decision(BaseModel):

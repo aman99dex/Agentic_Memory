@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
+from pydantic import ValidationError
 
 from agentic_memory.service import MemoryService
 from agentic_memory.store import MAX_ATTEMPTS
@@ -130,6 +131,14 @@ async def test_ingest_queues_by_default_and_waits_when_asked(any_store, user):
 
     again = await service.ingest(user, "s1", "I like coffee", occurred_at=JAN, wait=True)
     assert not again.new and again.steps == []  # a retry does nothing twice
+
+
+def test_an_empty_reply_means_no_facts_and_the_model_is_still_asked_for_the_list():
+    """Haiku answers about 1% of turns with nothing to remember as {} instead of {"facts": []}."""
+    assert Facts.model_validate({}).facts == []
+    assert Facts.model_json_schema()["required"] == ["facts"]
+    with pytest.raises(ValidationError):
+        Facts.model_validate({"fact": "The user likes tea."})  # malformed, not empty: retry it
 
 
 class Replacer(Scripted):
