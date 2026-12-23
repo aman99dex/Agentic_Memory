@@ -113,8 +113,11 @@ Measured: saving went from 1.4 to 6.2 seconds per turn down to 1 to 6 millisecon
 - **Order:** turns are processed `ORDER BY occurred_at`, so facts change in the order they
   happened. A turn that arrives late closes the old fact at the old fact's own start
   (`greatest(at, valid_from)`), so it can't break the rule "a fact ends after it starts".
-- **Failures:** a turn that throws gets `attempts + 1` and its error message; after 5 tries it
-  is left alone and `agentic-memory status` shows it.
+- **Failures:** a turn that throws gets `attempts + 1`, its error message and a `retry_at` time:
+  10 seconds later, then 40, then minutes, then hours. This is **exponential backoff**: wait longer
+  after each failure. After 8 tries (almost 10 hours) it is left alone, `agentic-memory status`
+  shows it, and `agentic-memory retry` tries it again. The first version retried every 2 seconds,
+  5 times, so an 8-second outage lost the facts (ADR 0024).
 
 **In our code.** `service.py` `ingest()` stores and returns (`wait=True` processes on the spot).
 `worker.py` `drain_user()` is the loop. The lease SQL is `claim()` in both stores.
@@ -152,8 +155,9 @@ told only the type hints.
 
 **The real version.** The extractor labels each fact `user` or `project` (one extra field in the
 structured output). Search inside namespace N filters `namespace IS NULL OR namespace = N`.
-Reconcile searches the same reach, so a project fact can only replace facts it could see. For
-Claude Code, the namespace is the git root of the folder (`config.project_namespace`): a full
+Reconcile compares a project fact only with facts of the same project: the first version also
+showed it the user-wide ones, and "this project uses Ruff, not Black" erased "I always use Black"
+everywhere (ADR 0024). For Claude Code, the namespace is the git root of the folder (`config.project_namespace`): a full
 path, so two repos both called `api` stay apart.
 
 **Why it matters.** Without scopes, a memory used across many repos turns into noise.

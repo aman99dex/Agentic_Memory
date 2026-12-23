@@ -33,3 +33,4 @@ it this way?"
 | [0021](0021-scopes-episodes-profiles.md) | Facts have a scope; sessions get summaries; scopes get profiles | Accepted |
 | [0022](0022-claude-code-plugin.md) | Claude Code: a plugin with three hooks and a detached worker, plus the MCP server | Accepted |
 | [0023](0023-product-side.md) | Products: tenant keys, a client-only install, bulk import | Accepted |
+| [0024](0024-scope-safe-reconcile-and-backoff.md) | Project facts never close user-wide ones; failed turns wait before a retry | Accepted |

@@ -100,7 +100,7 @@ class Worker:
                     await self.store.claim(user_id, self.holder, datetime.now(UTC), LEASE_SECONDS)
                     try:
                         steps = await process_turn(self.store, self.graph, user_id, turn)
-                    except Exception as e:  # any failure: record it, retry on a later drain
+                    except Exception as e:  # any failure: record it, retry later (ADR 0024)
                         log.warning("turn %s of %s failed: %r", turn.id, user_id, e)
                         await self.store.finish_turn(
                             turn.id, datetime.now(UTC), f"{type(e).__name__}: {e}"
@@ -130,7 +130,7 @@ class Worker:
     async def drain(self) -> int:
         """Process every user's pending turns. Returns how many turns were processed."""
         total = 0
-        for user_id in await self.store.pending_users():
+        for user_id in await self.store.pending_users(datetime.now(UTC)):
             total += len(await self.drain_user(user_id))
         return total
 

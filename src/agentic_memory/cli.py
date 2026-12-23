@@ -5,6 +5,7 @@
     agentic-memory context [--project D] what a new session would be told
     agentic-memory recall "question"     search, as an agent would
     agentic-memory import turns.jsonl    queue past conversations, then process them
+    agentic-memory retry                 process turns that failed, now
     agentic-memory serve | mcp | worker  the REST API, the MCP server, the background worker
     agentic-memory keys create <tenant>  a tenant API key for the REST API (shown once)
     agentic-memory hook <event>          called by Claude Code, reads its JSON on stdin
@@ -277,6 +278,14 @@ async def _worker(once: bool) -> None:
             await service.worker.run_forever()
 
 
+async def _retry() -> None:
+    from agentic_memory.service import open_service  # noqa: PLC0415
+
+    async with open_service(run_worker=False) as service:
+        print(f"retrying {await service.store.retry_failed()} turns that failed...")
+        print(f"processed {await service.worker.drain()} turns")
+
+
 async def _keys(action: str, tenant: str) -> None:
     from agentic_memory.db import open_store  # noqa: PLC0415
     from agentic_memory.service import key_hash  # noqa: PLC0415
@@ -352,6 +361,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--project", default=None, help="the project these turns belong to")
     p = sub.add_parser("worker", help="process saved turns in the background")
     p.add_argument("--once", action="store_true", help="drain the queue, then exit")
+    sub.add_parser("retry", help="process turns that failed, now, with a fresh set of attempts")
     sub.add_parser("serve", help="the REST API (needs API_KEY or tenant keys)")
     p = sub.add_parser("mcp", help="the MCP server on stdio")
     p.add_argument("--project", default=None)
@@ -384,6 +394,8 @@ def main(argv: list[str] | None = None) -> int:
             run(_import(_read_turns(args.file), args.project))
         case "worker":
             run(_worker(args.once))
+        case "retry":
+            run(_retry())
         case "serve":
             _serve()
         case "mcp":

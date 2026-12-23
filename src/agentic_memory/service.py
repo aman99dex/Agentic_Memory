@@ -79,12 +79,14 @@ class MemoryService:
 
     async def _process_now(self, user_id: str, turn_id: int) -> list[Step]:
         """Drain this user's queue here. If another worker holds the lease, wait for it."""
+        pause = 0.2
         async with asyncio.timeout(WAIT_SECONDS):
             while not await self.store.turn_processed(user_id, turn_id):
                 done = await self.worker.drain_user(user_id)
                 if turn_id in done:
                     return done[turn_id]
-                await asyncio.sleep(0.2)
+                await asyncio.sleep(pause)
+                pause = min(pause * 1.5, 5.0)  # the turn may be failing: don't hammer the model
         return []  # processed by another worker, or earlier: its steps aren't ours to report
 
     async def import_turns(

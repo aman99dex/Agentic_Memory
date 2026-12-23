@@ -21,6 +21,7 @@ from agentic_memory.store import (
     Memory,
     Retriever,
     Turn,
+    retry_delay,
     turn_hash,
 )
 
@@ -130,12 +131,14 @@ class PostgresStore:
             row = await cur.fetchone()
         return bool(row and row[0])
 
-    async def pending_users(self, limit: int = 100) -> list[str]:
+    async def pending_users(self, now: datetime, limit: int = 100) -> list[str]:
+        """Users with a turn that is due: new, or failed and waited long enough."""
         async with self._pool.connection() as conn:
             cur = await conn.execute(
                 """SELECT DISTINCT user_id FROM turns
-                   WHERE processed_at IS NULL AND attempts < %s LIMIT %s""",
-                (MAX_ATTEMPTS, limit),
+                   WHERE processed_at IS NULL AND attempts < %s
+                     AND (retry_at IS NULL OR retry_at <= %s) LIMIT %s""",
+                (MAX_ATTEMPTS, now, limit),
             )
             return [r[0] for r in await cur.fetchall()]
 
@@ -158,11 +161,27 @@ class PostgresStore:
                     "UPDATE turns SET processed_at = %s, last_error = NULL WHERE id = %s",
                     (now, turn_id),
                 )
-            else:
-                await conn.execute(
-                    "UPDATE turns SET attempts = attempts + 1, last_error = %s WHERE id = %s",
-                    (error[:1000], turn_id),
-                )
+                return
+            cur = await conn.execute(
+                "SELECT attempts, retry_at FROM turns WHERE id = %s FOR UPDATE", (turn_id,)
+            )
+            row = await cur.fetchone()
+            if row is None or (row[1] is not None and row[1] > now):
+                return  # tried early, along with a newer turn: doesn't count (ADR 0024)
+            await conn.execute(
+                """UPDATE turns SET attempts = attempts + 1, last_error = %s, retry_at = %s
+                   WHERE id = %s""",
+                (error[:1000], now + timedelta(seconds=retry_delay(row[0])), turn_id),
+            )
+
+    async def retry_failed(self) -> int:
+        """Make every turn that ever failed due now, with a fresh set of attempts."""
+        async with self._pool.connection() as conn:
+            cur = await conn.execute(
+                """UPDATE turns SET attempts = 0, retry_at = NULL
+                   WHERE processed_at IS NULL AND attempts > 0"""
+            )
+            return cur.rowcount
 
     async def claim(self, user_id: str, holder: str, now: datetime, seconds: float) -> bool:
         """Take (or renew) this user's lease. False while another live worker holds it."""

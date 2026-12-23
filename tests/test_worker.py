@@ -1,4 +1,4 @@
-"""The worker's rules with a scripted model (no network), on both databases (ADRs 0020-0021).
+"""The worker's rules with a scripted model (no network), on both databases (ADRs 0020, 0021, 0024).
 
 The real model runs in tests/test_local_mode.py; here we check what our code does with
 whatever the model says: order, failures, leases, summaries, profiles.
@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from agentic_memory.service import MemoryService
+from agentic_memory.store import MAX_ATTEMPTS
 from agentic_memory.worker import Worker
 from agentic_memory.write_path import Decision, Fact, Facts, build_graph
 
@@ -129,3 +130,67 @@ async def test_ingest_queues_by_default_and_waits_when_asked(any_store, user):
 
     again = await service.ingest(user, "s1", "I like coffee", occurred_at=JAN, wait=True)
     assert not again.new and again.steps == []  # a retry does nothing twice
+
+
+class Replacer(Scripted):
+    """Reconcile: always `action` on the first fact it is shown (ADD when shown none)."""
+
+    def __init__(self, action):
+        super().__init__()
+        self.action = action
+
+    async def _structured(self, schema, prompt):
+        if schema is Decision:
+            shown = re.search(r"^\[(\d+)\]", prompt, re.M)
+            return (
+                Decision(action=self.action, memory_id=int(shown[1]))
+                if shown
+                else (Decision(action="ADD"))
+            )
+        return await super()._structured(schema, prompt)
+
+
+@pytest.mark.parametrize("action", ["UPDATE", "INVALIDATE"])
+async def test_a_project_fact_never_closes_a_user_wide_one(any_store, user, action):
+    store = any_store
+    black = await store.add(user, "The user formats Python with Black.", [1], JAN)
+    text = "this project formats Python with Ruff"
+    await store.add_turn(user, "s1", text, "", JAN + timedelta(days=1), REPO)
+
+    await worker(store, Replacer(action)).drain_user(user)
+
+    assert [m.id for m in await store.current_facts(user, None)] == [black]
+    assert [m.content for m in await store.current_facts(user, REPO)] == [f"The user said: {text}"]
+
+
+async def test_a_project_fact_still_replaces_its_own_projects_fact(any_store, user):
+    store = any_store
+    await store.add(user, "The user formats Python with Black.", [1], JAN)
+    old = await store.add(user, "The project formats Python with Black.", [2], JAN, REPO)
+    text = "this project formats Python with Ruff"
+    await store.add_turn(user, "s1", text, "", JAN + timedelta(days=1), REPO)
+
+    await worker(store, Replacer("UPDATE")).drain_user(user)
+
+    assert (await store.get(user, old)).superseded_by is not None
+    assert len(await store.current_facts(user, REPO)) == 1
+
+
+async def test_an_outage_does_not_use_up_a_turns_retries(any_store, user):
+    """Draining again and again while the model is down counts as one failure, not many."""
+    store = any_store
+    await store.add_turn(user, "s1", "boom", "", JAN)
+    w = worker(store, Scripted())
+    for _ in range(MAX_ATTEMPTS + 2):
+        await w.drain_user(user)
+    assert (await store.stats(user))["failed"] == 0
+    assert user not in await store.pending_users(datetime.now(UTC))  # the poll leaves it alone
+
+
+async def test_after_an_outage_turns_are_still_applied_oldest_first(any_store, user):
+    store = any_store
+    old, _ = await store.add_turn(user, "s1", "I live in Bangalore", "", JAN)
+    await store.finish_turn(old, datetime.now(UTC), "ConnectionError: down")  # waiting to retry
+    new, _ = await store.add_turn(user, "s1", "I live in Pune", "", JAN + timedelta(days=1))
+    assert user in await store.pending_users(datetime.now(UTC))  # the new turn is due now
+    assert list(await worker(store, Scripted()).drain_user(user)) == [old, new]

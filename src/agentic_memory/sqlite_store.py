@@ -32,6 +32,7 @@ from agentic_memory.store import (
     Memory,
     Retriever,
     Turn,
+    retry_delay,
     turn_hash,
 )
 
@@ -250,12 +251,14 @@ class SqliteStore:
         )
         return bool(rows and rows[0][0])
 
-    async def pending_users(self, limit: int = 100) -> list[str]:
+    async def pending_users(self, now: datetime, limit: int = 100) -> list[str]:
+        """Users with a turn that is due: new, or failed and waited long enough."""
         rows = await self._run(
             lambda: self._all(
                 """SELECT DISTINCT user_id FROM turns
-               WHERE processed_at IS NULL AND attempts < ? LIMIT ?""",
-                (MAX_ATTEMPTS, limit),
+               WHERE processed_at IS NULL AND attempts < ?
+                 AND (retry_at IS NULL OR retry_at <= ?) LIMIT ?""",
+                (MAX_ATTEMPTS, _ts(now), limit),
             )
         )
         return [r[0] for r in rows]
@@ -279,13 +282,29 @@ class SqliteStore:
                         "UPDATE turns SET processed_at = ?, last_error = NULL WHERE id = ?",
                         (_ts(now), turn_id),
                     )
-                else:
-                    db.execute(
-                        "UPDATE turns SET attempts = attempts + 1, last_error = ? WHERE id = ?",
-                        (error[:1000], turn_id),
-                    )
+                    return
+                row = db.execute(
+                    "SELECT attempts, retry_at FROM turns WHERE id = ?", (turn_id,)
+                ).fetchone()
+                if row is None or (row[1] is not None and row[1] > _ts(now)):
+                    return  # tried early, along with a newer turn: doesn't count (ADR 0024)
+                db.execute(
+                    """UPDATE turns SET attempts = attempts + 1, last_error = ?, retry_at = ?
+                       WHERE id = ?""",
+                    (error[:1000], _ts(now + timedelta(seconds=retry_delay(row[0]))), turn_id),
+                )
 
         await self._run(go)
+
+    async def retry_failed(self) -> int:
+        def go() -> int:
+            with self._tx() as db:
+                return db.execute(
+                    """UPDATE turns SET attempts = 0, retry_at = NULL
+                       WHERE processed_at IS NULL AND attempts > 0"""
+                ).rowcount
+
+        return await self._run(go)
 
     async def claim(self, user_id: str, holder: str, now: datetime, seconds: float) -> bool:
         def go() -> bool:

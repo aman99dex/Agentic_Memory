@@ -5,7 +5,7 @@ Newest entry first. Every session ends by adding one entry here.
 ## Current status
 - **Phases 0-7 are on `main`** (Phase 7 pushed 2026-11-06 as 0ec2cda, plus two fixes found by
   testing the pushed code: f4b2256, e109914). CI is green on all three. Why Phase 7:
-  `docs/intent/usable-product.md`. ADRs 0019-0023, `docs/learn/phase-7.md`.
+  `docs/intent/usable-product.md`. ADRs 0019-0024, `docs/learn/phase-7.md`.
 - **No hosted production exists**: the deploy workflow skips itself until `GCP_PROJECT_ID`
   is set (docs/deploy.md, Aman's accounts). "Production" was tested as the Docker stack.
 - What Phase 7 gives: local mode on SQLite (no Docker), saving that returns in milliseconds with
@@ -50,6 +50,17 @@ Newest entry first. Every session ends by adding one entry here.
 ## Open questions
 - None. LLM: Aman's personal Anthropic key is in `.env` (gitignored, verified working with a
   1-token call), Haiku 5.5 for every role (ADR 0012). Judge for Phase 5 still pinned (ADR 0007).
+
+---
+
+## 2026-12-23: two bugs fixed, a beginner guide (not committed yet)
+**Done**
+- A project fact could close a user-wide fact, and an LLM outage of about 8 seconds abandoned turns.
+  Both reproduced, tested and fixed: ADR 0024, migrations Postgres 0006 and SQLite 0002, and
+  `agentic-memory retry`. 122 tests pass, mypy and ruff clean; both repros rerun with real Haiku.
+- `docs/learn/START-HERE.md`: the whole project from zero, with a real run and interview questions.
+
+**Next:** the evaluation. The README's Results section is still empty.
 
 ---
 

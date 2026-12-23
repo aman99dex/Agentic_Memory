@@ -122,6 +122,7 @@ LoCoMo. Every model call is cached by prompt, so a rerun costs only what changed
 ## Operate
 
 - **Status:** `agentic-memory status` shows queued and failed turns and the last error.
+  Failed turns are retried for about 10 hours (ADR 0024); `agentic-memory retry` tries them now.
 - **Workers:** the API and the MCP server each run one; `agentic-memory worker` runs a standalone
   one. Any number is safe.
 - **Load test:** `uv sync --group load`, then `LOAD_NAME=load-1 uv run --env-file .env locust -f loadtest/locustfile.py --headless -u 50 -r 5 -t 2m --host http://127.0.0.1:8000`.

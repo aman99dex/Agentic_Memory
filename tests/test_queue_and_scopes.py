@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from agentic_memory.sqlite_store import SqliteStore
-from agentic_memory.store import MAX_ATTEMPTS
+from agentic_memory.store import MAX_ATTEMPTS, retry_delay
 
 JAN, MAR, OCT = (datetime(2026, m, 1, tzinfo=UTC) for m in (1, 3, 10))
 REPO_A, REPO_B = "c:/code/a", "c:/code/b"
@@ -30,22 +30,31 @@ async def test_pending_turns_come_oldest_first_and_leave_when_finished(store, us
     pending = await store.pending_turns(user)
     assert [t.id for t in pending] == [early, late]
     assert pending[0].namespace == REPO_A
-    assert user in await store.pending_users()
+    assert user in await store.pending_users(OCT)
 
     await store.finish_turn(early, OCT)
     assert [t.id for t in await store.pending_turns(user)] == [late]
     assert await store.turn_processed(user, early) and not await store.turn_processed(user, late)
 
 
-async def test_a_failing_turn_stops_after_max_attempts(store, user):
+async def test_a_failing_turn_waits_longer_each_time_then_stops(store, user):
     tid, _ = await store.add_turn(user, "s", "boom", "", JAN)
-    for _ in range(MAX_ATTEMPTS):
-        assert await store.pending_turns(user)
-        await store.finish_turn(tid, JAN, "RateLimitError: slow down")
+    now = JAN
+    for attempt in range(MAX_ATTEMPTS):
+        assert await store.pending_turns(user) and user in await store.pending_users(now)
+        await store.finish_turn(tid, now, "RateLimitError: slow down")
+        await store.finish_turn(tid, now, "again, too soon")  # not due yet: doesn't count
+        assert user not in await store.pending_users(now)
+        last, now = now, now + timedelta(seconds=retry_delay(attempt))
+    assert last - JAN > timedelta(hours=9)  # an outage of hours is survived
     assert await store.pending_turns(user) == []
     stats = await store.stats(user)
     assert stats["failed"] == 1 and stats["queued"] == 0
     assert stats["last error"] == "RateLimitError: slow down"
+
+    assert await store.retry_failed() >= 1  # `agentic-memory retry`
+    assert user in await store.pending_users(now)
+    assert (await store.stats(user))["queued"] == 1
 
 
 async def test_one_lease_per_user_until_it_expires_or_is_released(store, user):

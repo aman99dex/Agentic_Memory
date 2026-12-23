@@ -15,6 +15,7 @@ from agentic_memory.store import Memory, Store, Turn
 from agentic_memory.telemetry import UsageCallback, traced, tracer
 
 CANDIDATES = 5  # how many similar stored facts the reconcile step gets to see
+SEARCHED = 40  # everything a hybrid search can return: the top 20 of each retriever
 
 EXTRACT_PROMPT = """You extract durable facts about the USER, and about the project they are
 working in, from one round of conversation.
@@ -140,10 +141,16 @@ def build_graph(
             found = await store.search(
                 state["user_id"],
                 fact.text,
-                limit=CANDIDATES,
+                limit=CANDIDATES if ns is None else SEARCHED,
                 namespace=state["namespace"],
                 kinds=("fact",),
             )
+            if ns is not None:
+                # One project's exception must not close a fact that is true everywhere else, so
+                # a project fact is only compared with its own project's facts (ADR 0024).
+                # ponytail: filtered after the search; if 20 user-wide facts per retriever ever
+                # outrank the project's own, add an exact-namespace filter to Store.search.
+                found = [m for m in found if m.namespace == ns][:CANDIDATES]
             decision: Decision = await judge.ainvoke(
                 RECONCILE_PROMPT.format(candidates=_show(found), fact=fact.text)
             )
