@@ -1,3 +1,5 @@
+<img src="docs/banner.svg" width="100%" alt="Agentic Memory. The fact I live in Bangalore is replaced by I moved to Pune and kept as history, and the next session already knows.">
+
 # Agentic Memory: long-term memory for AI agents and Claude Code
 
 Long-term memory for LLM agents and the products built on them. It **remembers on its own**
