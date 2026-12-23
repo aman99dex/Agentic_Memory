@@ -124,6 +124,14 @@ class Store(Protocol):
         namespace: str | None = None,
         kinds: Sequence[Kind] = SEARCHABLE,
     ) -> list[Memory]: ...
+    async def search_turns(
+        self,
+        user_id: str,
+        query: str,
+        limit: int = 20,
+        as_of: datetime | None = None,
+        namespace: str | None = None,
+    ) -> list[int]: ...
     async def derived(
         self, user_id: str, kind: Kind, namespace: str | None = None, session_id: str | None = None
     ) -> Memory | None: ...

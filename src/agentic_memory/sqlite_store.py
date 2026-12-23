@@ -663,6 +663,36 @@ class SqliteStore:
         by_id = {m.id: m for m in map(_memory, rows)}
         return [by_id[i] for i in ids]
 
+    async def search_turns(
+        self,
+        user_id: str,
+        query: str,
+        limit: int = 20,
+        as_of: datetime | None = None,
+        namespace: str | None = None,
+    ) -> list[int]:
+        """Turns that share words with the query, both sides of the conversation (ADR 0025)."""
+        queries = _fts_queries(query)
+        if queries is None:
+            return []
+        rows = await self._run(
+            lambda: self._all(
+                """SELECT t.id FROM turns_fts f JOIN turns t ON t.id = f.rowid
+                   WHERE turns_fts MATCH :match AND t.user_id = :user_id
+                     AND t.occurred_at <= coalesce(:as_of, '9999-12-31')
+                     AND (:ns IS NULL OR t.namespace IS NULL OR t.namespace = :ns)
+                   ORDER BY bm25(turns_fts), t.id LIMIT :limit""",
+                {
+                    "match": queries[1],  # any word, as in PostgresStore
+                    "user_id": user_id,
+                    "as_of": _ts(as_of) if as_of else None,
+                    "ns": namespace,
+                    "limit": limit,
+                },
+            )
+        )
+        return [r[0] for r in rows]
+
     # ---- episodes and profiles (ADR 0021) ----
 
     def _derived(

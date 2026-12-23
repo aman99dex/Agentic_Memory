@@ -53,6 +53,23 @@ Newest entry first. Every session ends by adding one entry here.
 
 ---
 
+## 2026-12-23: recall keeps the details (branch `recall-keeps-details`, not merged)
+**Done**
+- Replayed the 7 `ours` misses. Three causes, all in recall: whole turns didn't fit the budget,
+  turns were never searched directly, and only 10 facts were used. Fixed in ADR 0025.
+- Embedding now runs 16 texts at a time instead of the library's 256.
+
+**Not measured yet:** whether accuracy improves. The README numbers are from the old code.
+
+**Learned / surprising**
+- The laptop restarted twice soon after a benchmark started. Not proven, but embedding 256 long
+  texts at once, for several histories in parallel, can need many GB. Don't run it there again.
+
+**Next:** score old and new code on the same 24 questions (12 of them new, because these fixes were
+tuned on the first 12), somewhere other than the laptop.
+
+---
+
 ## 2026-12-23: the first real evaluation (pilot-12)
 **Done**
 - LongMemEval_s, 12 questions, no errors: `full` 11, `rag` 6, `ours` 5. Tables are in the README,

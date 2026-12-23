@@ -24,4 +24,5 @@ class Embedder:
             from fastembed import TextEmbedding  # noqa: PLC0415 - slow import, only when needed
 
             self._model = TextEmbedding(MODEL)
-        return [v.tolist() for v in self._model.embed(list(texts))]
+        # The library's default of 256 long texts at once can need several GB of memory.
+        return [v.tolist() for v in self._model.embed(list(texts), batch_size=16)]
