@@ -5,7 +5,7 @@ uv run python -m eval.report pilot-12 ablate-vector load-1  # merge runs; load t
 uv run python -m eval.report pilot-12 --readme              # replace the block between the markers
 
 Names are files in eval/results/ without .json. Runs on the same questions merge into one table, so
-an ablation sits next to the full system. eval/results/judge-agreement.json is added if present.
+an ablation sits next to the full system; runs on other questions get a table of their own. eval/results/judge-agreement.json is added if present.
 """
 
 import argparse
@@ -225,7 +225,10 @@ def render_agreement(a: dict[str, Any]) -> str:
 def render(names: list[str]) -> str:
     loaded = [json.loads((RESULTS / f"{n}.json").read_text(encoding="utf-8")) for n in names]
     evals = [r for r in loaded if "rows" in r]
-    parts = [render_eval(merge(evals))] if evals else []
+    same: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
+    for r in evals:
+        same.setdefault(tuple(r["config"][k] for k in ("dataset", "n", "seed")), []).append(r)
+    parts = [render_eval(merge(group)) for group in same.values()]
     parts += [render_load(r) for r in loaded if "endpoints" in r]
     if evals and (agreement := RESULTS / "judge-agreement.json").exists():
         parts.append(render_agreement(json.loads(agreement.read_text(encoding="utf-8"))))

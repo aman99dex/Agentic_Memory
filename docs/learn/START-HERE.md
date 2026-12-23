@@ -218,10 +218,10 @@ Outside `src`: `plugin/` (Claude Code plugin), `eval/` (benchmark code), `loadte
 Say these before someone finds them. Knowing the limits of your own system is what a senior engineer
 listens for.
 
-1. **It is not shown to be better than simple RAG.** On a 12-question LongMemEval pilot, sending the
-   full history got 11 right, simple RAG 6 and this system 5. Twelve questions are too few to rank
-   the last two. What it does show: about 1,700 tokens per answer instead of about 122,000. The
-   weakest spot is questions about what the *assistant* said (0 of 2). The numbers are in the README.
+1. **The accuracy evidence is small.** On 24 LongMemEval questions it got 18 right and simple RAG 11.
+   On the 12 of those that were not used to tune it: 11 against 5. That is promising, not proof: the
+   corrected p-value is 0.125. It is also weak at adding things up across many chats (1 of 4), and an
+   older version was far behind sending the full history (5 against 11 of 12). The README has it all.
 2. **Two LLM steps per save.** One extract call, plus one reconcile call per fact. Four facts means
    five calls. It is in the background, but it costs money.
 3. **It stores what you type.** The Claude Code plugin saves every turn as plain text in a local
@@ -291,10 +291,10 @@ fact would survive inside a summary.
 
 <details><summary>How do you know it works?</summary>
 122 automated tests; the store tests run on both databases. That shows the code behaves as designed.
-It doesn't show answer quality. For that I ran a 12-question LongMemEval pilot: full history 11 right,
-plain RAG 6, mine 5, with about 99% fewer tokens than full history. So I can claim the token saving, not
-better accuracy. In 4 of my 7 misses the right session was found, but the answer still missed the
-detail. Next I'd fix that, then rerun on more questions.
+It doesn't show answer quality. For that I ran LongMemEval against plain RAG. My first version lost, 5
+right to 6 out of 12. I traced every miss and found that search often had the right chat, but the step
+that packs the prompt threw it away. After the fix I tested on 12 questions I had not tuned on: 11
+right, against 8 for my old code and 5 for RAG. It is a small sample, so I call it promising, not proven.
 </details>
 
 <details><summary>What would you change at 100x the users?</summary>

@@ -1,7 +1,10 @@
 """The report turns results JSON into tables. Checked on made-up results with known answers."""
 
+import json
+
 import pytest
 
+from eval import report
 from eval.report import merge, quantile, render_eval, render_load
 
 
@@ -80,3 +83,14 @@ def test_load_report_lists_each_endpoint():
     )  # fmt: skip
     assert "50 concurrent users" in text
     assert "| search (no rewrite) | 800 | 0 | 21 ms | 60 ms | 6.6 |" in text
+
+
+def test_runs_on_other_questions_get_their_own_table(tmp_path, monkeypatch):
+    big = result("big", [row("q1", "ours", True)])
+    small = result("small", [row("q1", "ours", False)])
+    small["config"] = small["config"] | {"n": 2}
+    for r in (big, small):
+        (tmp_path / f"{r['name']}.json").write_text(json.dumps(r), encoding="utf-8")
+    monkeypatch.setattr(report, "RESULTS", tmp_path)
+    text = report.render(["big", "small"])
+    assert "**big**" in text and "**small**" in text  # not "big + small", which would drop a row

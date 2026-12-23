@@ -29,6 +29,12 @@ question.
 - The evaluation now counts evidence only when the turn was packed, not merely found, so evidence
   recall is not comparable with runs before this change.
 
+## Result
+Old and new recall read the same memories on 24 questions (`recall-24`, tables in the README): 13
+right before, 18 after, and no question got worse. The fix was designed on 12 of them; on the other
+12 it went from 8 to 11. With 5 questions changed, the Holm-corrected p-value is 0.125, so this is
+promising, not proven. Still wrong: totals across many chats, and one website the assistant named.
+
 ## Trade-off
 - An old statement ("I live in Bangalore") can now be found by its words after it stopped being true.
   Turns are dated and come after the current facts, but the model has to read them that way.
