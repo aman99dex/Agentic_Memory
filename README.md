@@ -154,6 +154,9 @@ uv run python -m eval.agreement sample pilot-12              # 50 answers to lab
 Ablation flags: `--retriever vector|text`, `--no-history`, `--no-rerank`. `--dataset locomo` runs
 LoCoMo. Every model call is cached by prompt, so a rerun costs only what changed (ADR 0015).
 
+`.github/workflows/benchmark.yml` runs old recall against new on GitHub instead of a laptop. It needs an
+`ANTHROPIC_API_KEY` repository secret, costs money, and starts on a push to the `benchmark` branch.
+
 ## Operate
 
 - **Status:** `agentic-memory status` shows queued and failed turns and the last error.
