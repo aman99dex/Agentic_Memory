@@ -1,4 +1,4 @@
-# Agentic Memory
+# Agentic Memory: long-term memory for AI agents and Claude Code
 
 Long-term memory for LLM agents and the products built on them. It **remembers on its own**
 (every turn is saved in the background), **updates itself** ("I moved to Pune" replaces "I live
@@ -223,3 +223,9 @@ learner in [docs/learn](docs/learn/).
 
 The `archive/course-notebooks/` folder holds the DeepLearning.AI course material I learned
 from. It is not part of this project; see its CREDITS.md.
+
+## Related projects
+
+- [orbis](https://github.com/aman99dex/orbis): local-first knowledge base with a built-in MCP server
+- [durable-agent-team](https://github.com/aman99dex/durable-agent-team): agents that survive crashes, on Temporal and LangGraph
+- [llm-cost-gateway](https://github.com/aman99dex/llm-cost-gateway): OpenAI-compatible LLM gateway with routing and cost tracking
