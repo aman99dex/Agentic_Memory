@@ -231,3 +231,7 @@ from. It is not part of this project; see its CREDITS.md.
 - [orbis](https://github.com/aman99dex/orbis): local-first knowledge base with a built-in MCP server
 - [durable-agent-team](https://github.com/aman99dex/durable-agent-team): agents that survive crashes, on Temporal and LangGraph
 - [llm-cost-gateway](https://github.com/aman99dex/llm-cost-gateway): OpenAI-compatible LLM gateway with routing and cost tracking
+
+## License
+
+[MIT](LICENSE), except `archive/course-notebooks/`: that is DeepLearning.AI course material, belongs to its authors and is not covered by this license. Benchmark questions quoted in `eval/` stay under their datasets' own licenses.
