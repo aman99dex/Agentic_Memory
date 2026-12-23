@@ -530,6 +530,35 @@ class PostgresStore:
             rows = {m.id: m for m in await cur.fetchall()}
         return [rows[i] for i in ids]
 
+    async def search_turns(
+        self,
+        user_id: str,
+        query: str,
+        limit: int = 20,
+        as_of: datetime | None = None,
+        namespace: str | None = None,
+    ) -> list[int]:
+        """Turns that share words with the query, both sides of the conversation (ADR 0025).
+
+        Any word counts, and long turns are damped (the 1 in ts_rank): with every word required,
+        one perfect match would hide all the others."""
+        async with self._pool.connection() as conn:
+            cur = await conn.execute(
+                f"""SELECT id FROM turns, (SELECT {OR_TSQUERY} AS q) AS t
+                    WHERE user_id = %(user_id)s AND tsv @@ q
+                      AND occurred_at <= coalesce(%(as_of)s::timestamptz, 'infinity')
+                      AND (%(ns)s::text IS NULL OR namespace IS NULL OR namespace = %(ns)s)
+                    ORDER BY ts_rank(tsv, q, 1) DESC, id LIMIT %(limit)s""",  # noqa: S608
+                {
+                    "query": query,
+                    "user_id": user_id,
+                    "as_of": as_of,
+                    "ns": namespace,
+                    "limit": limit,
+                },
+            )
+            return [row[0] for row in await cur.fetchall()]
+
     # ---- episodes and profiles (ADR 0021) ----
 
     async def derived(

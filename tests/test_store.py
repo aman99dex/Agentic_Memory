@@ -63,6 +63,19 @@ async def test_hybrid_fixes_what_vector_search_gets_wrong(store, user):
     assert (await store.search(user, question))[0].id == ids["7731"]
 
 
+async def test_search_turns_reads_both_sides_and_stays_in_scope(store, user):
+    said, _ = await store.add_turn(user, "s", "I bought a helmet", "Nice helmet!", JAN, "shop")
+    replied, _ = await store.add_turn(user, "s", "Any tips?", "Wear a helmet", OCT)
+    await store.add_turn("someone-else", "s", "My helmet is red", "", JAN)
+
+    assert set(await store.search_turns(user, "which helmets do I own?")) == {said, replied}
+    assert await store.search_turns(user, "helmet", as_of=MAR) == [said]
+    assert await store.search_turns(user, "helmet", namespace="blog") == [replied]
+    assert await store.search_turns(user, "the ?") == []  # nothing worth searching for
+    await store.forget(user)
+    assert await store.search_turns(user, "helmet") == []
+
+
 async def test_keyword_side_matches_any_word(store, user):
     mid = await store.add(user, "Aman lives in Pune", [1], OCT)
     # 'city' is not in the fact; with AND-semantics this found nothing (Lesson 1.7)

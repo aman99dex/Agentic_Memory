@@ -18,7 +18,7 @@ Newest entry first. Every session ends by adding one entry here.
   third folder got only the user-wide facts); `setup claude-code` installed the plugin into a
   throwaway Claude config; `examples/chat.py` against a live Postgres server remembered
   "vegetarian, Pune" across two runs.
-- **Evaluation:** only a 12-question pilot so far (2026-12-23 entry); accuracy is not better than RAG.
+- **Evaluation:** 24 questions so far (2026-12-23 entries): ahead of RAG, too few to prove it.
 - **What has NOT been run:** a larger evaluation, the ablations, LoCoMo through the LLMs, the locust load test, the CD workflow, the 50 hand labels.
   `setup claude-code` against the real GitHub repo (needs the plugin pushed to main), and the
   plugin in Aman's own Claude Code (his call: it would capture every session he runs).
@@ -28,8 +28,8 @@ Newest entry first. Every session ends by adding one entry here.
 ## Next session: start here
 1. Phase 7 is pushed and verified from GitHub (see the 2026-11-06 entry). Orbis's bridge
    works with it; three Orbis-side notes were sent to the Orbis session, not changed here.
-2. **Improve recall, then rerun the evaluation, on an idle machine.** The `pilot-12` run is done
-   (2026-12-23 entry): `ours` 5/12, `rag` 6/12, `full` 11/12. Start with its 7 misses.
+2. **Evaluate on more questions, on GitHub** (push to the `benchmark` branch; never on the laptop).
+   `recall-24` is done (2026-12-23 entry): `ours` 18/24, `rag` 11/24.
    Extractions for those 12 questions are cached; changing the extraction prompt re-extracts them.
    The harness replays turns with `ingest_turn` and never runs the worker, so it measures
    facts + turns without session summaries or profiles; an `--episodes` ablation that runs
@@ -50,6 +50,25 @@ Newest entry first. Every session ends by adding one entry here.
 ## Open questions
 - None. LLM: Aman's personal Anthropic key is in `.env` (gitignored, verified working with a
   1-token call), Haiku 5.5 for every role (ADR 0012). Judge for Phase 5 still pinned (ADR 0007).
+
+---
+
+## 2026-12-23: recall keeps the details (branch `recall-keeps-details`, not merged)
+**Done**
+- Replayed the 7 `ours` misses. Three causes, all in recall: whole turns didn't fit the budget,
+  turns were never searched directly, and only 10 facts were used. Fixed in ADR 0025.
+- Embedding now runs 16 texts at a time instead of the library's 256.
+
+- **Measured on GitHub** (`benchmark.yml`, 19 minutes, no errors): 18 of 24 against 13 for the old
+  recall and 11 for `rag`. On the 12 questions not used for tuning: 11, 8 and 5. Nothing got worse.
+- Read every wrong answer and every one that changed: the marks look fair.
+
+**Learned / surprising**
+- The laptop restarted twice soon after a benchmark started. Not proven, but embedding 256 long
+  texts at once, for several histories in parallel, can need many GB. Don't run it there again.
+
+**Next:** more questions, to turn "promising" into evidence (n=24 can't). Then the 6 misses: totals
+across many chats (3), a website the assistant named (1), a trip's length (1), a preference (1).
 
 ---
 

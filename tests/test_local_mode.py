@@ -12,6 +12,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+from datetime import UTC, datetime
 
 import pytest
 
@@ -34,6 +35,20 @@ def repo(tmp_path):
     (root / ".git").mkdir(parents=True)
     (root / "src").mkdir()
     return root
+
+
+async def test_an_older_file_gets_its_turns_indexed(tmp_path):
+    path = tmp_path / "memory.db"
+    store = SqliteStore(path, Embedder())
+    turn_id, _ = await store.add_turn("me", "s", "I bought a helmet", "", datetime.now(UTC))
+    store.close()
+    db = sqlite3.connect(path)  # put the file back to how it was before migration 0003
+    db.executescript("""DROP TRIGGER turns_fts_insert; DROP TRIGGER turns_fts_delete;
+                        DROP TABLE turns_fts; PRAGMA user_version = 2;""")
+    db.close()
+    store = SqliteStore(path, Embedder())  # opening it migrates it
+    assert await store.search_turns("me", "helmet") == [turn_id]
+    store.close()
 
 
 def hook(monkeypatch, capsysbinary, event_name, payload) -> str:

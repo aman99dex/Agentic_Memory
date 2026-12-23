@@ -1,0 +1,86 @@
+# The LongMemEval benchmark, old recall against new, on GitHub's machine instead of a laptop.
+#
+# IT COSTS MONEY: it calls Claude with the ANTHROPIC_API_KEY repository secret (roughly $1). It
+# runs only when someone with write access starts it by hand or pushes to the `benchmark` branch;
+# a pull request from a fork can't start it. Replies are cached, so a rerun pays only for new ones.
+name: benchmark
+on:
+  workflow_dispatch:
+  push: { branches: [benchmark] }
+permissions: { contents: read }
+concurrency: { group: benchmark }
+
+env:
+  DATABASE_URL: postgresql://mem:mem@localhost:5432/mem
+  EXTRACT_MODEL: anthropic:claude-haiku-5-5
+  QUERY_MODEL: anthropic:claude-haiku-5-5
+  ANSWER_MODEL: anthropic:claude-haiku-5-5
+  JUDGE_MODEL: anthropic:claude-sonnet-5-5
+  OLD: 8169cb7 # the last commit before ADR 0025
+  DATA_URL: https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/98d7416c24c778c2fee6e6f3006e7a073259d48f/longmemeval_s_cleaned.json
+  DATA_SHA256: d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    services:
+      db:
+        image: pgvector/pgvector:0.8.7-pg18
+        env: { POSTGRES_USER: mem, POSTGRES_PASSWORD: mem, POSTGRES_DB: mem }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U mem" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run --no-sync agentic-memory migrate
+      - name: Download the dataset
+        run: |
+          mkdir -p eval/data eval/cache
+          curl -sSfL --retry 3 -o eval/data/longmemeval_s_cleaned.json "$DATA_URL"
+          echo "$DATA_SHA256  eval/data/longmemeval_s_cleaned.json" | sha256sum -c
+      - name: Check out the old code beside the new
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/old" "$OLD"
+          ln -s "$PWD/eval/data" "$RUNNER_TEMP/old/eval/data"
+          ln -s "$PWD/eval/cache" "$RUNNER_TEMP/old/eval/cache"
+          cd "$RUNNER_TEMP/old" && PYTHONPATH="$PWD/src:$PWD" "$GITHUB_WORKSPACE/.venv/bin/python" -c "
+          import agentic_memory.read_path as r, eval.lme as l
+          assert '/old/' in r.__file__ and '/old/' in l.__file__, (r.__file__, l.__file__)
+          assert hasattr(r, 'TOP_K')"
+      # Only the replies: ingested.json describes this run's database, which starts empty.
+      - uses: actions/cache/restore@v4
+        with:
+          path: eval/cache/llm.sqlite
+          key: llm-replies-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: llm-replies-
+      - name: Is the key there?
+        env: { KEY: "${{ secrets.ANTHROPIC_API_KEY }}" }
+        run: |
+          [ -n "$KEY" ] || { echo "::error::Add the ANTHROPIC_API_KEY repository secret first"; exit 1; }
+      - name: New code (also saves the memories both versions read)
+        env: { ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}" }
+        run: uv run --no-sync python -m eval.lme --n 24 --name recall-24 --systems rag,ours --concurrency 8
+      - name: Old code, same memories
+        env: { ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}" }
+        run: |
+          cd "$RUNNER_TEMP/old"
+          PYTHONPATH="$PWD/src:$PWD" "$GITHUB_WORKSPACE/.venv/bin/python" -m eval.lme --n 24 --name recall-24-before --systems ours --concurrency 8
+      - name: Report
+        run: |
+          uv run --no-sync python -m eval.before_after "$RUNNER_TEMP/old/eval/results/recall-24-before.json"
+          uv run --no-sync python -m eval.report recall-24 recall-24-before | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: eval/cache/llm.sqlite
+          key: llm-replies-${{ github.run_id }}-${{ github.run_attempt }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results
+          path: |
+            eval/results/recall-24*.json
+            ${{ runner.temp }}/old/eval/results/recall-24-before.json

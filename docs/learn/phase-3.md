@@ -7,6 +7,9 @@ Phase 2 fills the database. Phase 3 reads it back for the agent:
              (LLM)      (Phase 1)        (ADR 0003)         (no LLM)
 ```
 
+**Changed on 2026-12-23 (ADR 0025):** the original turns are now searched by their words as well as
+through their facts, and long turns are cut to the part closest to the question before packing.
+
 Code: `src/agentic_memory/read_path.py`, `store.get_turns`. Tests: `tests/test_read_path.py`.
 
 **Teaching status:** written while building, before any teaching (build first, teach last).
@@ -67,7 +70,8 @@ first, and you stop when the next item would not fit.
 
 **Plainly.** The model's context is limited and costs money, so `recall` takes a `budget` in
 tokens. `pack` writes the facts first (short, current), then the source turns, in rank order,
-until the budget is used.
+until the budget is used. A long turn is first cut to its most relevant part (`excerpt`), so that one
+long reply can't push out five other turns.
 
 **In our code.** `_tokens` estimates 4 characters per token (marked `ponytail:`; swap in a real
 tokenizer if budgets must be exact). Within a list, packing stops at the first item that doesn't

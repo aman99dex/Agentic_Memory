@@ -34,7 +34,7 @@ from psycopg_pool import AsyncConnectionPool
 from agentic_memory.embedder import Embedder
 from agentic_memory.postgres_store import MemoryStore
 from agentic_memory.rank import Rank
-from agentic_memory.read_path import _tokens, recall
+from agentic_memory.read_path import _tokens, recall, turn_block
 from agentic_memory.store import Retriever
 from agentic_memory.write_path import (
     EXTRACT_PROMPT,
@@ -256,7 +256,10 @@ async def sys_ours(env: Env, q: dict[str, Any], rounds: list[Round]) -> Retrieva
         retriever=env.retriever,
         rank=env.rank,
     )
-    return Retrieval(r.text, [t.session_id for t in r.turns], time.perf_counter() - started)
+    seconds = time.perf_counter() - started
+    # Evidence counts only if it reached the prompt: a turn found but not packed can't help.
+    packed = [t.session_id for t in r.turns if turn_block(t, r.query.search_text) in r.text]
+    return Retrieval(r.text, packed, seconds)
 
 
 RUNNERS = {"full": sys_full, "rag": sys_rag, "ours": sys_ours}
@@ -341,10 +344,11 @@ async def main() -> None:
         for role, name in models.items()
     }
 
-    dataset = (
-        locomo.load() if args.dataset == "locomo" else json.loads(DATA.read_text(encoding="utf-8"))
+    questions = sample(  # not kept in a variable: the whole dataset is over 1 GB in memory
+        locomo.load() if args.dataset == "locomo" else json.loads(DATA.read_text(encoding="utf-8")),
+        args.n,
+        args.seed,
     )
-    questions = sample(dataset, args.n, args.seed)
     print(f"{len(questions)} questions, systems {systems}, models {models}", file=sys.stderr)
     rows: list[dict[str, Any]] = []
     gate = asyncio.Semaphore(args.concurrency)

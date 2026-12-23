@@ -10,7 +10,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from agentic_memory.embedder import Embedder
 from agentic_memory.postgres_store import MemoryStore
-from agentic_memory.read_path import pack, recall
+from agentic_memory.read_path import excerpt, pack, recall
 from agentic_memory.store import Memory, Turn
 from agentic_memory.write_path import build_graph, ingest_turn, make_llm
 
@@ -52,6 +52,36 @@ def test_pack_with_room_includes_the_source_turn():
 
 def test_pack_nothing_fits_returns_empty():
     assert pack([mem(1, "y" * 4000)], [], budget=10) == ""
+
+
+def test_excerpt_keeps_the_part_that_answers_the_question():
+    filler = "Breathing slowly helps many people relax. " * 40
+    reply = f"{filler}\n2. Mindful.org has The Mountain Meditation.\n{filler}"
+    out = excerpt(reply, "Which website had the Mountain Meditation?", limit=50)
+    assert "Mindful.org" in out
+    assert len(out) <= 50 * 4 + len("[...]  [...]")
+    assert excerpt("Short reply.", "anything", limit=50) == "Short reply."
+    assert excerpt("x" * 4000, "anything", limit=10) == "x" * 40 + " [...]"
+
+
+def test_pack_fits_more_turns_by_cutting_long_replies():
+    turns = [Turn(i, "s", f"Expense {i}", "Good to know! " * 200, JAN) for i in range(5)]
+    out = pack([], turns, budget=1000, query="expense")
+    assert all(f"user: Expense {i}" in out for i in range(5))  # whole replies: only one would fit
+
+
+async def test_recall_finds_what_only_the_assistant_said(any_store):
+    """Extraction skips what the user didn't say, so there is no fact to find it by (ADR 0025)."""
+    user = f"user-{uuid.uuid4().hex[:8]}"
+    await any_store.add_turn(user, "s1", "Who do I call?", "Speyer tourism: +49 6232 14230", JAN)
+    await any_store.add_turn(user, "s2", "I like tea", "Noted!", MAR)
+
+    r = await recall(any_store, None, user, "phone of Speyer tourism?", now=OCT, rewrite=False)
+    assert "+49 6232 14230" in r.text and r.memories == []
+    facts = await recall(
+        any_store, None, user, "phone of Speyer tourism?", now=OCT, rewrite=False, mode="facts"
+    )
+    assert facts.text == "" and facts.turns == []
 
 
 needs_llm = pytest.mark.skipif(
