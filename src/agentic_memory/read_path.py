@@ -20,7 +20,7 @@ from agentic_memory.telemetry import tracer
 
 FACTS = 20  # a fact is about 27 tokens, so 20 leave most of the budget for the turns
 EPISODES = 10
-TURNS = 20  # turns found by their own words
+TURNS = 20  # the most turns searched by their own words, and the most returned
 # The most tokens each side of a turn gets when packed. Whole replies run to 500 or more, and then
 # only 2 or 3 of the 10 turns found used to fit (ADR 0025).
 USER_TOKENS = 200
@@ -198,7 +198,9 @@ async def recall(
             # A turn found both ways, by its facts and by its own words, ranks highest.
             by_facts = list(dict.fromkeys(i for m in memories for i in m.source_turn_ids))
             turns = (
-                await store.get_turns(user_id, rrf([by_facts, by_words])) if mode != "facts" else []
+                await store.get_turns(user_id, rrf([by_facts, by_words])[:TURNS])
+                if mode != "facts"
+                else []
             )
             shown = memories if mode != "turns" else []
             text = pack(shown, turns, budget, sessions_first=q.past_sessions, query=q.search_text)
