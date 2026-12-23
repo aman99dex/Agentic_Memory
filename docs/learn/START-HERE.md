@@ -218,9 +218,10 @@ Outside `src`: `plugin/` (Claude Code plugin), `eval/` (benchmark code), `loadte
 Say these before someone finds them. Knowing the limits of your own system is what a senior engineer
 listens for.
 
-1. **No measured accuracy yet.** The benchmark code exists, but only one question has been run, and
-   the README's Results section says "No evaluation run yet". You can't claim it is more accurate
-   than simple RAG.
+1. **It is not shown to be better than simple RAG.** On a 12-question LongMemEval pilot, sending the
+   full history got 11 right, simple RAG 6 and this system 5. Twelve questions are too few to rank
+   the last two. What it does show: about 1,700 tokens per answer instead of about 122,000. The
+   weakest spot is questions about what the *assistant* said (0 of 2). The numbers are in the README.
 2. **Two LLM steps per save.** One extract call, plus one reconcile call per fact. Four facts means
    five calls. It is in the background, but it costs money.
 3. **It stores what you type.** The Claude Code plugin saves every turn as plain text in a local
@@ -290,8 +291,10 @@ fact would survive inside a summary.
 
 <details><summary>How do you know it works?</summary>
 122 automated tests; the store tests run on both databases. That shows the code behaves as designed.
-It doesn't show answer quality. For that I built a LongMemEval harness comparing it with full history
-and plain RAG, and that run is still to do.
+It doesn't show answer quality. For that I ran a 12-question LongMemEval pilot: full history 11 right,
+plain RAG 6, mine 5, with about 99% fewer tokens than full history. So I can claim the token saving, not
+better accuracy. In 4 of my 7 misses the right session was found, but the answer still missed the
+detail. Next I'd fix that, then rerun on more questions.
 </details>
 
 <details><summary>What would you change at 100x the users?</summary>

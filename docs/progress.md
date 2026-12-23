@@ -18,8 +18,8 @@ Newest entry first. Every session ends by adding one entry here.
   third folder got only the user-wide facts); `setup claude-code` installed the plugin into a
   throwaway Claude config; `examples/chat.py` against a live Postgres server remembered
   "vegetarian, Pune" across two runs.
-- **What has NOT been run:** the real evaluation (only a 1-question smoke test exists), the
-  ablations, LoCoMo through the LLMs, the locust load test, the CD workflow, the 50 hand labels.
+- **Evaluation:** only a 12-question pilot so far (2026-12-23 entry); accuracy is not better than RAG.
+- **What has NOT been run:** a larger evaluation, the ablations, LoCoMo through the LLMs, the locust load test, the CD workflow, the 50 hand labels.
   `setup claude-code` against the real GitHub repo (needs the plugin pushed to main), and the
   plugin in Aman's own Claude Code (his call: it would capture every session he runs).
 - **Workflow (Aman, 2026-10-26): build everything end to end first, teach last.**
@@ -28,9 +28,9 @@ Newest entry first. Every session ends by adding one entry here.
 ## Next session: start here
 1. Phase 7 is pushed and verified from GitHub (see the 2026-11-06 entry). Orbis's bridge
    works with it; three Orbis-side notes were sent to the Orbis session, not changed here.
-2. **Run the evaluation, on an idle machine** (the first attempt made Aman's machine lag).
-   Phase 7 changed the extraction schema (a `scope` per fact) and the recall rewrite
-   (`past_sessions`), so every cached extraction is stale: the first run re-extracts.
+2. **Improve recall, then rerun the evaluation, on an idle machine.** The `pilot-12` run is done
+   (2026-12-23 entry): `ours` 5/12, `rag` 6/12, `full` 11/12. Start with its 7 misses.
+   Extractions for those 12 questions are cached; changing the extraction prompt re-extracts them.
    The harness replays turns with `ingest_turn` and never runs the worker, so it measures
    facts + turns without session summaries or profiles; an `--episodes` ablation that runs
    `Worker.summarize_session` per haystack session is the obvious next comparison.
@@ -53,14 +53,33 @@ Newest entry first. Every session ends by adding one entry here.
 
 ---
 
-## 2026-12-23: two bugs fixed, a beginner guide (not committed yet)
+## 2026-12-23: the first real evaluation (pilot-12)
+**Done**
+- LongMemEval_s, 12 questions, no errors: `full` 11, `rag` 6, `ours` 5. Tables are in the README,
+  generated from `eval/results/pilot-12.json`. The first attempt crashed on 11 of 12 `ours`
+  questions because Haiku returned `{}` for turns with no facts; fixed in df10691.
+- Read every wrong `rag` and `ours` answer: the judge's marks look fair.
+
+**Learned / surprising**
+- `ours` missed its target of +15 points over RAG (it is 8.3 points behind). With 12 questions the
+  interval is -41.7 to +25.0, so this ranks neither above the other.
+- In 4 of the 7 `ours` misses, evidence recall was 1.0: the right session was found, but the answer
+  still missed the detail. In 2 it was 0, and in 1 it was 0.75.
+- Both questions about something the *assistant* said were wrong (`rag` got both right).
+- Recall p95 was 3.4 s against a 150 ms target. It includes an LLM call, and the laptop was busy.
+
+**Next:** fix assistant-said facts and missing details, then rerun with more questions.
+
+---
+
+## 2026-12-23: two bugs fixed, a beginner guide
 **Done**
 - A project fact could close a user-wide fact, and an LLM outage of about 8 seconds abandoned turns.
   Both reproduced, tested and fixed: ADR 0024, migrations Postgres 0006 and SQLite 0002, and
   `agentic-memory retry`. 122 tests pass, mypy and ruff clean; both repros rerun with real Haiku.
 - `docs/learn/START-HERE.md`: the whole project from zero, with a real run and interview questions.
 
-**Next:** the evaluation. The README's Results section is still empty.
+**Next:** the evaluation (done the same day, see above).
 
 ---
 
