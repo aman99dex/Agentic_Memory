@@ -14,8 +14,8 @@ existing chat history.
   the caller's own user id. `API_KEY` from the environment stays as the operator's key, with
   unprefixed ids, so existing data and deployments are unchanged. Tenant names are limited to
   lowercase letters, digits and dashes, so a prefix can't be forged with a colon.
-- **Client-only install.** `pip install agentic-memory` installs the SDK and httpx only (8
-  packages). `agentic-memory[server]` adds everything else. The dev dependency group depends on
+- **Client-only install.** `pip install "agentic-memory @ git+https://github.com/aman99dex/Agentic_Memory"`
+  installs the SDK and httpx only (8 packages). `agentic-memory[server]` adds everything else. The dev dependency group depends on
   `agentic-memory[server]`, so `uv sync` still gives contributors the whole thing.
 - **Bulk import.** `POST /memories:import` takes up to 1000 turns with required timestamps and
   queues them oldest first; the SDK's `import_turns` chunks larger lists. Re-importing the same

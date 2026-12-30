@@ -259,8 +259,8 @@ users. And installing the SDK installs only an HTTP library, not the whole serve
   read tenant A's user.
 - Tenant names allow only `a-z 0-9 -`, so nobody can make a tenant named `a:b` to collide with
   tenant `a`'s user `b:...`.
-- Python *extras*: `pip install agentic-memory` gives httpx only (8 packages);
-  `agentic-memory[server]` adds the rest.
+- Python *extras*: `pip install "agentic-memory @ git+https://github.com/aman99dex/Agentic_Memory"`
+  gives httpx only (8 packages); `agentic-memory[server]` adds the rest.
 
 **Check.** Why store a hash of the API key instead of the key?
 <details><summary>Answer</summary>If the database leaks, hashes can't be used as keys. The

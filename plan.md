@@ -210,8 +210,8 @@ Why: see `docs/intent/usable-product.md`. Each item has an ADR (0019-0023).
 - [x] **Claude Code plugin** (ADR 0022): SessionStart injects the context, UserPromptSubmit +
       Stop capture each turn in the background, the MCP server stays for explicit recall.
       `agentic-memory setup claude-code` installs it.
-- [x] **Product side** (ADR 0023): per-tenant API keys, `pip install agentic-memory` is the
-      client only (`[server]` for the rest), bulk import endpoint and CLI.
+- [x] **Product side** (ADR 0023): per-tenant API keys, `pip install "agentic-memory @ git+https://github.com/aman99dex/Agentic_Memory"`
+      is the client only (`[server]` for the rest), bulk import endpoint and CLI.
 - [x] End-to-end check: fresh `uv tool install`, a real `claude -p` session in a scratch repo
       remembers across two sessions without being told.
 
