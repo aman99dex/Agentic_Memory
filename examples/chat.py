@@ -4,8 +4,8 @@
     python examples/chat.py alice "I'm vegetarian and I just moved to Pune."
     python examples/chat.py alice "Where should I go for dinner tonight?"
 
-Needs `pip install agentic-memory anthropic`, MEMORY_URL / MEMORY_API_KEY for the memory
-server, and ANTHROPIC_API_KEY for the model that replies.
+Needs `pip install "agentic-memory @ git+https://github.com/aman99dex/Agentic_Memory" anthropic`,
+MEMORY_URL / MEMORY_API_KEY for the memory server, and ANTHROPIC_API_KEY for the model that replies.
 """
 
 import sys

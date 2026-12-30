@@ -1,5 +1,6 @@
 """Python SDK: a thin client for the REST API (ADRs 0014, 0023). Needs only httpx:
-`pip install agentic-memory` installs this and nothing of the server.
+`pip install "agentic-memory @ git+https://github.com/aman99dex/Agentic_Memory"`
+installs this and nothing of the server.
 
     from agentic_memory.client import Memory
 
